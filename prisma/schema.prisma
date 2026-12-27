@@ -1,0 +1,147 @@
+// Esquema do Sistema de Laudos — espelha a seção 4 do documento de arquitetura.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  DOCTOR
+  TYPIST
+}
+
+enum ReportStatus {
+  DRAFT
+  FINALIZED
+  AMENDED
+}
+
+enum Sex {
+  M
+  F
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String   @db.VarChar(150)
+  email        String   @unique @db.VarChar(150)
+  passwordHash String   @map("password_hash")
+  role         Role
+  crm          String?  @db.VarChar(30)
+  crmUf        String?  @map("crm_uf") @db.Char(2)
+  rqe          String?  @db.VarChar(30)
+  signatureUrl String?  @map("signature_url")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  reportsAsDoctor Report[]          @relation("ReportDoctor")
+  reportsCreated  Report[]          @relation("ReportCreator")
+  amendments      ReportAmendment[]
+  auditLogs       AuditLog[]
+
+  @@map("users")
+}
+
+model Patient {
+  id            String   @id @default(uuid()) @db.Uuid
+  fullName      String   @map("full_name") @db.VarChar(150)
+  cpf           String?  @unique @db.Char(11)
+  birthDate     DateTime @map("birth_date") @db.Date
+  biologicalSex Sex?     @map("biological_sex")
+  phone         String?  @db.VarChar(20)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  reports Report[]
+
+  @@map("patients")
+}
+
+model ExamTemplate {
+  id            String   @id @default(uuid()) @db.Uuid
+  slug          String   @unique @db.VarChar(80)
+  title         String   @db.VarChar(150)
+  modality      String   @db.VarChar(20)
+  version       Int      @default(1)
+  isActive      Boolean  @default(true) @map("is_active")
+  schemaJson    Json     @map("schema_json")
+  textRulesJson Json     @map("text_rules_json")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  reports Report[]
+
+  @@map("exam_templates")
+}
+
+model Report {
+  id              String       @id @default(uuid()) @db.Uuid
+  patientId       String       @map("patient_id") @db.Uuid
+  templateId      String       @map("template_id") @db.Uuid
+  templateVersion Int          @map("template_version")
+  doctorId        String       @map("doctor_id") @db.Uuid
+  createdById     String       @map("created_by_id") @db.Uuid
+  status          ReportStatus @default(DRAFT)
+
+  answersJson      Json @default("{}") @map("answers_json")
+  calculationsJson Json @default("{}") @map("calculations_json")
+
+  /// Snapshot imutável após status = FINALIZED
+  /// Cópia do schema/regras usados na finalização (garante reprodutibilidade mesmo se o template mudar)
+  templateSnapshot Json?   @map("template_snapshot")
+  renderedHtml     String? @map("rendered_html")
+  conclusionText   String? @map("conclusion_text")
+  pdfStorageKey    String? @map("pdf_storage_key")
+  contentHash      String? @map("content_hash") @db.Char(64)
+  verificationCode String? @unique @map("verification_code") @db.VarChar(32)
+
+  examDate    DateTime  @default(dbgenerated("CURRENT_DATE")) @map("exam_date") @db.Date
+  finalizedAt DateTime? @map("finalized_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  patient    Patient           @relation(fields: [patientId], references: [id])
+  template   ExamTemplate      @relation(fields: [templateId], references: [id])
+  doctor     User              @relation("ReportDoctor", fields: [doctorId], references: [id])
+  createdBy  User              @relation("ReportCreator", fields: [createdById], references: [id])
+  amendments ReportAmendment[]
+
+  @@index([patientId, examDate(sort: Desc)], map: "idx_reports_patient_date")
+  @@index([status], map: "idx_reports_status")
+  @@map("reports")
+}
+
+model ReportAmendment {
+  id           String   @id @default(uuid()) @db.Uuid
+  reportId     String   @map("report_id") @db.Uuid
+  authorId     String   @map("author_id") @db.Uuid
+  reason       String
+  previousHtml String   @map("previous_html")
+  newHtml      String   @map("new_html")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  report Report @relation(fields: [reportId], references: [id])
+  author User   @relation(fields: [authorId], references: [id])
+
+  @@map("report_amendments")
+}
+
+model AuditLog {
+  id           BigInt   @id @default(autoincrement())
+  userId       String?  @map("user_id") @db.Uuid
+  action       String   @db.VarChar(50)
+  entityType   String   @map("entity_type") @db.VarChar(50)
+  entityId     String   @map("entity_id") @db.Uuid
+  ipAddress    String?  @map("ip_address") @db.Inet
+  metadataJson Json?    @map("metadata_json")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([entityType, entityId], map: "idx_audit_entity")
+  @@map("audit_logs")
+}

@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Laudário — Sistema de Laudos Médicos (MVP)
 
-## Getting Started
+Aplicação web em Next.js + TypeScript + Prisma + PostgreSQL para emissão rápida e padronizada de laudos de ultrassonografia.
 
-First, run the development server:
+## Funcionalidades do MVP
+
+- **Autenticação e perfis** (`ADMIN`, `DOCTOR`, `TYPIST`) com sessão em cookie `HttpOnly` (JWT HS256).
+- **Cadastro de pacientes** com validação de CPF e controle de acesso.
+- **Editor split-screen**: formulário dinâmico gerado a partir do `schema_json` à esquerda e prévia do laudo em tempo real à direita.
+- **4 modelos de ultrassonografia**: Tireoide (com ACR TI-RADS), Abdome Total, Mamas (com sugestão BI-RADS) e Obstétrico 2º/3º trimestre (com Hadlock e DUM/DPP).
+- **Motor de cálculos determinísticos** compartilhado entre frontend e backend, com validação de unidades (`warnIfGreaterThan` / `warnIfLessThan`) e testes unitários em Vitest.
+- **Finalização imutável**: recálculo no servidor, snapshot de HTML/conclusão/template, hash **SHA-256**, **QR Code** de validação e geração de **PDF** via Playwright em armazenamento privado.
+- **Retificações / adendos**: preserva integralmente o histórico original em `report_amendments`.
+- **Validação pública (`/validar`)** compatível com LGPD (exige segundo fator: data de nascimento ou 4 últimos dígitos do CPF).
+- **Logs de auditoria** (`/auditoria`, apenas `ADMIN`).
+
+## Como rodar localmente
+
+1. **Subir o PostgreSQL (Docker):**
+   ```bash
+   docker compose up -d
+   ```
+
+2. **Configurar variáveis de ambiente:**
+   Copie `.env.example` para `.env` (já criado em desenvolvimento) e ajuste `DATABASE_URL` e `SESSION_SECRET`.
+
+3. **Aplicar o schema no banco e rodar o seed:**
+   ```bash
+   npm run db:push
+   npm run db:seed
+   ```
+
+4. **Iniciar a aplicação:**
+   ```bash
+   npm run dev
+   ```
+
+### Usuários criados pelo seed
+
+| Perfil | E-mail | Senha |
+| --- | --- | --- |
+| Administrador | `admin@laudos.local` | `admin123` |
+| Médico | `medico@laudos.local` | `medico123` |
+| Digitador(a) | `digitadora@laudos.local` | `digitadora123` |
+
+## Testes
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm test
 ```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
